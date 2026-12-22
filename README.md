@@ -39,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-El panel queda en `http://localhost:3000`. La dirección de la API se cambia en [`src/configs/constants.tsx`](src/configs/constants.tsx).
+El panel queda en `http://localhost:3000`. La dirección de la API se cambia en [`src/services/api.service.ts`](src/services/api.service.ts).
 
 ## Dónde está cada cosa
 

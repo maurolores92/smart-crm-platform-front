@@ -153,7 +153,7 @@ const LeadListView = () => {
       if (drawerMode === 'create') {
         await apiConnector.post('/leads', data)
       } else if (drawerMode === 'edit' && selectedLead) {
-        await apiConnector.put(`/leads/${selectedLead.id}`, data)
+        await apiConnector.patch(`/leads/${selectedLead.id}`, data)
       }
       fetchLeads()
     } catch (error) {

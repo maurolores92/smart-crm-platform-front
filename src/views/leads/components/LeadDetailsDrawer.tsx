@@ -115,7 +115,7 @@ const LeadDetailsDrawer = ({ open, mode, lead, users, onClose, onSubmit }: LeadD
   }
 
   const handleSubmit = async () => {
-    await onSubmit({ ...formData })
+    await onSubmit({ ...formData, assignedUserId: formData.assignedUserId || (null as any) })
     onClose()
   }
 
