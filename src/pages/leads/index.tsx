@@ -1,8 +1,8 @@
-import React from 'react'
-import LeadListView from 'src/views/leads/LeadListView'
+import type { AppPage } from 'src/types/page'
+import LeadsView from 'src/views/leads/LeadsView'
 
-const LeadsPage = () => {
-    return < LeadListView />
-}
+const LeadsPage: AppPage = () => <LeadsView />
+
+LeadsPage.title = 'Leads'
 
 export default LeadsPage

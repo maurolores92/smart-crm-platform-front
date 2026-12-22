@@ -1,61 +1,37 @@
-
-import { ReactNode } from 'react'
-import { Theme } from '@mui/material/styles'
+import type { Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import Layout from 'src/@core/layouts/Layout'
-import VerticalNavItems from 'src/navigation/vertical'
-import HorizontalNavItems from 'src/navigation/horizontal'
-import VerticalAppBarContent from './components/vertical/AppBarContent'
-import HorizontalAppBarContent from './components/horizontal/AppBarContent'
+import type { ReactNode } from 'react'
 import { useSettings } from 'src/@core/hooks/useSettings'
+import Layout from 'src/@core/layouts/Layout'
+import { useAuth } from 'src/context/AuthContext'
+import { getNavItems } from 'src/navigation/vertical'
+import AppBarContent from './components/AppBarContent'
 
-interface Props {
-  children: ReactNode
-  contentHeightFixed?: boolean
-}
-
-const UserLayout = ({ children, contentHeightFixed }: Props) => {
+const UserLayout = ({ children }: { children: ReactNode }) => {
+  const { user } = useAuth()
   const { settings, saveSettings } = useSettings()
   const hidden = useMediaQuery((theme: Theme) => theme.breakpoints.down('lg'))
-
-  if (hidden && settings.layout === 'horizontal') {
-    settings.layout = 'vertical'
-  }
 
   return (
     <Layout
       hidden={hidden}
       settings={settings}
       saveSettings={saveSettings}
-      contentHeightFixed={contentHeightFixed}
       verticalLayoutProps={{
-        navMenu: {
-          navItems: VerticalNavItems() as any
-        },
+        navMenu: { navItems: getNavItems(Boolean(user?.isAdmin)) },
         appBar: {
-          content: props => (
-            <VerticalAppBarContent
+          content: ({ toggleNavVisibility }) => (
+            <AppBarContent
               hidden={hidden}
               settings={settings}
               saveSettings={saveSettings}
-              toggleNavVisibility={props.toggleNavVisibility}
+              toggleNavVisibility={toggleNavVisibility}
             />
           )
         }
       }}
-      {...(settings.layout === 'horizontal' && {
-        horizontalLayoutProps: {
-          navMenu: {
-            navItems: HorizontalNavItems() as any
-          },
-          appBar: {
-            content: () => <HorizontalAppBarContent hidden={hidden} settings={settings} saveSettings={saveSettings} />
-          }
-        }
-      })}
     >
       {children}
-
     </Layout>
   )
 }

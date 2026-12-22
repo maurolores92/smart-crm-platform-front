@@ -1,12 +1,8 @@
-import ApexChartWrapper from 'src/@core/styles/libs/react-apexcharts'
-import CrmDashboard from 'src/views/dashboards/crm/CrmDashboard'
+import type { AppPage } from 'src/types/page'
+import DashboardView from 'src/views/dashboard/DashboardView'
 
-const DashboardsPage = () => {
-  return (
-    <ApexChartWrapper>
-      <CrmDashboard />
-    </ApexChartWrapper>
-  )
-}
+const DashboardPage: AppPage = () => <DashboardView />
 
-export default DashboardsPage
+DashboardPage.title = 'Panel'
+
+export default DashboardPage

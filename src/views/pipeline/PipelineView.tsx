@@ -1,176 +1,139 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react'
-import { Box, Card, CardContent, CardHeader, CircularProgress } from '@mui/material'
 import {
+  closestCenter,
   DndContext,
   DragOverlay,
-  closestCorners,
   KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
-  DragStartEvent,
-  DragOverEvent,
-  DragEndEvent
+  type Announcements,
+  type DragEndEvent,
+  type KeyboardCoordinateGetter
 } from '@dnd-kit/core'
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
+import Box from '@mui/material/Box'
+import Skeleton from '@mui/material/Skeleton'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import toast from 'react-hot-toast'
+import PageHeader from 'src/components/PageHeader'
+import QueryError from 'src/components/QueryError'
+import { findOption, LEAD_STATUSES } from 'src/lib/labels'
+import { allLeadsQuery } from 'src/queries'
+import { leadsApi } from 'src/services/api'
+import { getErrorMessage } from 'src/services/http'
+import type { Lead, LeadStatus } from 'src/types'
+import LeadDialog from '../leads/LeadDialog'
+import LeadDrawer from '../leads/LeadDrawer'
+import LeadCard from './LeadCard'
+import PipelineColumn, { COLUMN_GAP } from './PipelineColumn'
 
-import apiConnector from 'src/services/api.service'
-import { Lead } from '../leads/components/ModalLeads'
+/** Con el teclado, cada flecha pasa a la columna de al lado. */
+const moveByColumn: KeyboardCoordinateGetter = (event, { currentCoordinates, context }) => {
+  const [column] = context.droppableRects.values()
+  const step = column.width + COLUMN_GAP
+  if (event.code === 'ArrowRight') return { ...currentCoordinates, x: currentCoordinates.x + step }
+  if (event.code === 'ArrowLeft') return { ...currentCoordinates, x: currentCoordinates.x - step }
+}
 
-import PipelineBoard from './components/PipelineBoard'
-import PipelineColumn from './components/PipelineColumn'
-import LeadCard from './components/LeadCard'
+const INSTRUCTIONS = {
+  draggable:
+    'Presioná espacio para levantar la tarjeta, las flechas izquierda y derecha para cambiar de etapa, espacio para soltarla o escape para cancelar.'
+}
 
-const STATUS_COLUMNS = [
-  { id: 'New', title: 'Nuevo' },
-  { id: 'Contacted', title: 'Contactado' },
-  { id: 'Proposal', title: 'Propuesta' },
-  { id: 'Negotiation', title: 'Negociación' },
-  { id: 'Closed', title: 'Cerrado' }
-]
+const describe = (lead: Lead | undefined, status?: string | number) =>
+  `${lead?.name ?? 'Lead'}${status ? `: ${findOption(LEAD_STATUSES, String(status)).label}` : ''}`
 
 const PipelineView = () => {
-  const [leads, setLeads] = useState<Lead[]>([])
-  const [loading, setLoading] = useState(true)
-  const [activeId, setActiveId] = useState<string | null>(null)
-
+  const queryClient = useQueryClient()
+  const { data: leads, error, refetch } = useQuery(allLeadsQuery)
+  const [draggedId, setDraggedId] = useState<number | null>(null)
+  const [dialog, setDialog] = useState<{ type: 'view' | 'edit'; lead: Lead } | null>(null)
   const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 5 // require 5px movement before drag starts (helps click events pass through)
-      }
-    }),
+    // Mover unos píxeles antes de arrastrar deja que un clic abra la ficha.
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    // Enter queda libre para abrir la ficha.
     useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates
+      coordinateGetter: moveByColumn,
+      keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space'] }
     })
   )
 
-  const fetchLeads = useCallback(async () => {
-    try {
-      setLoading(true)
-      const response: any = await apiConnector.get('/leads', { page: 0, pageSize: 1000 })
-      const payload = response?.data ?? response
-      setLeads(Array.isArray(payload) ? payload : [])
-    } catch (error) {
-      console.error('Error fetching leads:', error)
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const move = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: LeadStatus }) => leadsApi.update(id, { status }),
+    onMutate: async ({ id, status }) => {
+      await queryClient.cancelQueries({ queryKey: allLeadsQuery.queryKey })
+      const previous = queryClient.getQueryData(allLeadsQuery.queryKey)
+      queryClient.setQueryData(allLeadsQuery.queryKey, current =>
+        current?.map(lead => (lead.id === id ? { ...lead, status } : lead))
+      )
 
-  useEffect(() => {
-    fetchLeads()
-  }, [fetchLeads])
+      return { previous }
+    },
+    onError: (moveError, _input, context) => {
+      queryClient.setQueryData(allLeadsQuery.queryKey, context?.previous)
+      toast.error(getErrorMessage(moveError, 'No se pudo cambiar la etapa'))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['leads'] })
+  })
 
-  // Get active lead for overlay
-  const activeLead = activeId ? leads.find(l => l.id.toString() === activeId) : null
+  const findLead = (id: string | number | null) => leads?.find(lead => lead.id === id)
 
-  const leadStatusMap = useMemo(() => {
-    return leads.reduce<Record<string, string>>((map, lead) => {
-      map[lead.id.toString()] = lead.status
-
-      return map
-    }, {})
-  }, [leads])
-
-  const getLeadsByStatus = useCallback(
-    (status: string) => leads.filter(lead => lead.status === status),
-    [leads]
-  )
-
-  const findContainer = (id: string) => {
-    if (STATUS_COLUMNS.some(c => c.id === id)) {
-      return id
-    }
-
-    return leadStatusMap[id] ?? null
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    setDraggedId(null)
+    const lead = findLead(active.id)
+    if (lead && over && lead.status !== over.id) move.mutate({ id: lead.id, status: over.id as LeadStatus })
   }
 
-  const handleDragStart = (event: DragStartEvent) => {
-    const { active } = event
-    setActiveId(active.id as string)
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Levantaste ${describe(findLead(active.id))}`,
+    onDragOver: ({ active, over }) => describe(findLead(active.id), over?.id),
+    onDragEnd: ({ active, over }) => `Soltaste ${describe(findLead(active.id), over?.id)}`,
+    onDragCancel: ({ active }) => `Cancelaste el movimiento de ${describe(findLead(active.id))}`
   }
 
-  const handleDragOver = (event: DragOverEvent) => {
-    const { active, over } = event
-    if (!over) return
+  if (error) return <QueryError error={error} onRetry={refetch} />
 
-    const activeLead = active.data.current as Lead
-    const overId = over.id as string
-    const overContainer = findContainer(overId)
-
-    if (!activeLead || !overContainer || activeLead.status === overContainer) {
-      return
-    }
-
-    setLeads(prev => prev.map(lead => (lead.id === activeLead.id ? { ...lead, status: overContainer } : lead)))
-  }
-
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event
-    setActiveId(null)
-
-    if (!over) return
-
-    const activeLead = active.data.current as Lead
-    const overContainer = findContainer(over.id as string)
-
-    if (!activeLead || !overContainer || activeLead.status === overContainer) {
-      return
-    }
-
-    try {
-      await apiConnector.patch(`/leads/${activeLead.id}`, {
-        status: overContainer
-      })
-    } catch (error) {
-      console.error('Failed to update lead status on backend', error)
-      fetchLeads()
-    }
-  }
+  const draggedLead = findLead(draggedId)
 
   return (
-    <Card>
-      <CardHeader
-        title='Pipeline de Leads'
-        subheader='Arrastra y suelta los leads para cambiar su estado'
-      />
-      <CardContent>
-        {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', p: 10 }}>
-            <CircularProgress />
+    <>
+      <PageHeader title='Pipeline' subtitle='Arrastrá cada tarjeta a la etapa en la que está la oportunidad.' />
+      {leads ? (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          accessibility={{ announcements, screenReaderInstructions: INSTRUCTIONS }}
+          onDragStart={({ active }) => setDraggedId(Number(active.id))}
+          onDragCancel={() => setDraggedId(null)}
+          onDragEnd={handleDragEnd}
+        >
+          <Box sx={{ pb: 3, display: 'flex', gap: `${COLUMN_GAP}px`, overflowX: 'auto', scrollbarWidth: 'thin' }}>
+            {LEAD_STATUSES.map(({ value, label, color }) => (
+              <PipelineColumn
+                key={value}
+                id={value}
+                title={label}
+                color={color}
+                leads={leads.filter(({ status }) => status === value)}
+                onOpen={lead => setDialog({ type: 'view', lead })}
+              />
+            ))}
           </Box>
-        ) : (
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCorners}
-            onDragStart={handleDragStart}
-            onDragOver={handleDragOver}
-            onDragEnd={handleDragEnd}
-          >
-            <PipelineBoard>
-              {STATUS_COLUMNS.map(column => (
-                <PipelineColumn
-                  key={column.id}
-                  id={column.id}
-                  title={column.title}
-                  leads={getLeadsByStatus(column.id)}
-                />
-              ))}
-            </PipelineBoard>
+          <DragOverlay dropAnimation={null}>{draggedLead && <LeadCard lead={draggedLead} raised />}</DragOverlay>
+        </DndContext>
+      ) : (
+        <Skeleton variant='rounded' height={420} aria-label='Cargando el pipeline' />
+      )}
 
-            {/* Drag Overlay creates the visual copy when dragging */}
-            <DragOverlay>
-              {activeLead ? (
-                <Box sx={{ opacity: 0.8, transform: 'rotate(2deg)' }}>
-                  <LeadCard lead={activeLead} />
-                </Box>
-              ) : null}
-            </DragOverlay>
-          </DndContext>
-        )}
-      </CardContent>
-    </Card>
+      {dialog?.type === 'view' && (
+        <LeadDrawer
+          lead={dialog.lead}
+          onEdit={() => setDialog({ type: 'edit', lead: dialog.lead })}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.type === 'edit' && <LeadDialog lead={dialog.lead} onClose={() => setDialog(null)} />}
+    </>
   )
 }
 

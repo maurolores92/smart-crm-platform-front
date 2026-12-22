@@ -1,8 +1,9 @@
-import React from 'react'
-import RolesView from 'src/views/settings/rols/RolesView'
+import type { AppPage } from 'src/types/page'
+import RolesView from 'src/views/roles/RolesView'
 
- const RolesPage = () => {
-  return <RolesView />
-}
+const RolesPage: AppPage = () => <RolesView />
+
+RolesPage.title = 'Roles'
+RolesPage.access = 'admin'
 
 export default RolesPage

@@ -1,172 +1,76 @@
-// ** React Imports
-import { createContext, useEffect, useState, ReactNode, useCallback } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import toast from 'react-hot-toast'
+import { clearSession, getAccessToken, SESSION_EXPIRED_EVENT, setAccessToken } from 'src/lib/session'
+import { authApi, type Credentials, type RegisterInput } from 'src/services/api'
+import { isUnauthorized } from 'src/services/http'
+import type { AuthUser } from 'src/types'
 
-// ** Next Import
-import { useRouter } from 'next/router'
-
-// ** Config
-import authConfig from 'src/configs/auth'
-
-// ** Types
-import { AuthValuesType, LoginParams, RegisterParams, ErrCallbackType, UserDataType } from './types'
-import apiConnector from 'src/services/api.service'
-
-// ** Defaults
-const defaultProvider: AuthValuesType = {
-  user: null,
-  loading: true,
-  setUser: () => null,
-  setLoading: () => Boolean,
-  login: () => Promise.resolve(),
-  logout: () => Promise.resolve(),
-  register: () => Promise.resolve()
+type AuthContextValue = {
+  user: AuthUser | null
+  loading: boolean
+  login: (credentials: Credentials, remember: boolean) => Promise<void>
+  register: (input: RegisterInput) => Promise<void>
+  logout: () => void
 }
 
-const AuthContext = createContext(defaultProvider)
+const AuthContext = createContext<AuthContextValue | null>(null)
 
-type Props = {
-  children: ReactNode
-}
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const queryClient = useQueryClient()
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [loading, setLoading] = useState(true)
 
-const AuthProvider = ({ children }: Props) => {
-  // ** States
-  const [user, setUser] = useState<UserDataType | null>(defaultProvider.user)
-  const [loading, setLoading] = useState<boolean>(defaultProvider.loading)
-
-  const router = useRouter()
-  const initAuth = useCallback(async() => {
-    const storedToken = window.localStorage.getItem(authConfig.storageTokenKeyName)!
-    const storedUserData = window.localStorage.getItem('userData');
-
-    if (storedToken && storedUserData) {
-      setLoading(true);
-      try {
-        const userData = JSON.parse(storedUserData);
-        setUser(userData);
-      } catch (error) {
-        localStorage.removeItem('userData')
-        localStorage.removeItem('accessToken');
-        setUser(null)
-      } finally {
-        setLoading(false)
-      }
-    } else if (storedToken) {
-      // Si solo hay token pero no userData, intentar obtener del /auth/me
-      setLoading(true);
-      try {
-        const response: any = await apiConnector.get('/auth/me');
-        setUser(response);
-        window.localStorage.setItem('userData', JSON.stringify(response));
-      } catch (error) {
-        localStorage.removeItem('userData')
-        localStorage.removeItem('accessToken');
-        setUser(null)
-      } finally {
-        setLoading(false)
-      }
-    } else {
-      setLoading(false)
-    }
-  }, []);
+  const logout = useCallback(() => {
+    clearSession()
+    setUser(null)
+    queryClient.clear()
+  }, [queryClient])
 
   useEffect(() => {
+    const handleExpired = () => {
+      logout()
+      toast.error('Tu sesión se cerró. Volvé a ingresar.')
+    }
+    const restore = async () => {
+      try {
+        if (getAccessToken()) setUser(await authApi.me())
+      } catch (error) {
+        if (!isUnauthorized(error)) toast.error('No pudimos conectarnos con el servidor. Probá de nuevo en un momento.')
+      }
+      setLoading(false)
+    }
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired)
+    void restore()
 
-    initAuth()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initAuth])
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleExpired)
+  }, [logout])
 
-  const handleLogin = (params: LoginParams, errorCallback?: ErrCallbackType) => {
-    // Extraer solo email y password para el backend
-    const { email, password } = params;
-    
-    
-    apiConnector
-      .post(authConfig.loginEndpoint, { email, password })
-      .then(async (response: any) => {
-        console.log('[AUTH] Login response received:', {
-          hasAccessToken: !!response.accessToken,
-          userData: response.user || response,
-          user: response
-        });
-        
-        // Guardar el token
-        window.localStorage.setItem(authConfig.storageTokenKeyName, response.accessToken)
-        
-        // Obtener datos completos del usuario con el token
-        try {
-          const userDetailResponse: any = await apiConnector.get('/auth/me');
-          
-          setUser(userDetailResponse)
-          window.localStorage.setItem('userData', JSON.stringify(userDetailResponse))
-          window.localStorage.setItem('role', userDetailResponse.role || 'admin')
-          
-          // Redirigir según el returnUrl o a dashboards
-          const returnUrl = router.query.returnUrl
-          const redirectURL = returnUrl && returnUrl !== '/' ? returnUrl : '/dashboards'
-          
-          router.replace(redirectURL as string)
-        } catch (error) {
-          const userData = response.user || response
-          setUser(userData)
-          window.localStorage.setItem('userData', JSON.stringify(userData))
-          window.localStorage.setItem('role', userData.role || 'admin')
-          router.replace('/dashboards')
-        }
-      })
-      .catch(err => {
-        console.error('[AUTH] Login error:', err);
-        if (errorCallback) errorCallback(err)
-      })
-  }
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      loading,
+      login: async (credentials, remember) => {
+        const session = await authApi.login(credentials)
+        setAccessToken(session.accessToken, remember)
+        setUser(session.user)
+      },
+      register: async input => {
+        const session = await authApi.register(input)
+        setAccessToken(session.accessToken, false)
+        setUser(session.user)
+      },
+      logout
+    }),
+    [user, loading, logout]
+  )
 
-  const handleLogout = () => {
-    setUser(null)
-    window.localStorage.removeItem('userData')
-    window.localStorage.removeItem(authConfig.storageTokenKeyName)
-    router.push('/login')
-  }
-
-  const handleRegister = (params: RegisterParams, errorCallback?: ErrCallbackType) => {
-    apiConnector
-      .post(authConfig.registerEndpoint, params)
-      .then(async (response: any) => {
-        // Guardar el token
-        window.localStorage.setItem(authConfig.storageTokenKeyName, response.accessToken)
-        
-        // Obtener datos completos del usuario
-        try {
-          const userDetailResponse: any = await apiConnector.get('/auth/me');
-          setUser(userDetailResponse)
-          window.localStorage.setItem('userData', JSON.stringify(userDetailResponse))
-          window.localStorage.setItem('role', userDetailResponse.role || 'admin')
-          
-          // Redirigir al dashboard
-          router.replace('/dashboards')
-        } catch (error) {
-          console.error('Error al obtener detalles del admin:', error)
-          const userData = response.user || response
-          setUser(userData)
-          window.localStorage.setItem('userData', JSON.stringify(userData))
-          window.localStorage.setItem('role', userData.role || 'admin')
-          router.replace('/dashboards')
-        }
-      })
-      .catch(err => {
-        if (errorCallback) errorCallback(err)
-      })
-  }
-
-  const values = {
-    user,
-    loading,
-    setUser,
-    setLoading,
-    login: handleLogin,
-    logout: handleLogout,
-    register: handleRegister
-  }
-
-  return <AuthContext.Provider value={values}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export { AuthContext, AuthProvider }
+export const useAuth = () => {
+  const context = useContext(AuthContext)
+  if (!context) throw new Error('useAuth debe usarse dentro de <AuthProvider>')
+
+  return context
+}
