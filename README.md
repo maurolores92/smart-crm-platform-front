@@ -1,94 +1,61 @@
-# AI CRM Platform
+# Smart CRM
 
-Plataforma CRM impulsada por Inteligencia Artificial enfocada en la gestión de clientes, automatización de seguimientos y administración visual de pipelines de ventas mediante tableros Kanban.
+Panel de un CRM para seguir oportunidades de venta, desde el primer contacto hasta el cierre.
 
-El proyecto está diseñado bajo una arquitectura moderna SaaS utilizando Next.js, NestJS y PostgreSQL, incorporando autenticación RBAC, dashboards analíticos y automatización inteligente mediante IA.
+La API está en [smart-crm-platform-back](https://github.com/maurolores92/smart-crm-platform-back) (NestJS y PostgreSQL).
 
----
+![Pipeline con las oportunidades agrupadas por etapa](docs/pipeline.png)
 
-## ✨ Características Principales
+<sub>Capturas con datos inventados.</sub>
 
-### 👥 Gestión de Leads y Clientes
-- Administración de clientes y prospectos
-- Gestión de estados y prioridades
-- Seguimiento comercial
-- Notas y actividad por cliente
+## Qué incluye
 
-### 📋 Pipeline Kanban
-- Visualización de leads mediante tableros
-- Drag & Drop de estados
-- Organización visual del flujo de ventas
-- Gestión dinámica de pipelines
+- **Pipeline:** cada oportunidad es una tarjeta que se arrastra entre cinco etapas: nuevo, contactado, propuesta, negociación y cerrado.
+- **Leads:** listado con búsqueda, filtros por estado y prioridad, y una persona responsable.
+- **Actividad:** notas, llamadas, reuniones y correos registrados en la ficha de cada lead.
+- **Tareas:** pendientes con prioridad, vencimiento y lead asociado.
+- **Usuarios y roles:** alta de usuarios y creación de roles.
 
-### 🧠 Inteligencia Artificial Integrada
-- Generación automática de seguimientos
-- Creación inteligente de tareas
-- Resúmenes automáticos de actividad
-- Automatización de workflows
+![Listado de leads con filtros](docs/leads.png)
 
-### 🔐 Autenticación y RBAC
-- JWT Authentication
-- Roles y permisos dinámicos
-- Gestión multiusuario
-- Seguridad basada en roles
+## Estado
 
-### 📊 Dashboard Analítico
-- Métricas de ventas
-- Leads activos
-- Conversión de clientes
-- Actividad reciente
+En desarrollo. El dashboard todavía muestra datos de ejemplo; el pipeline, los leads y las tareas trabajan con la API.
 
----
+## Tecnologías
 
-## 🛠️ Stack Tecnológico
+Next.js 13 · React 18 · TypeScript · Material UI · dnd-kit · ApexCharts
 
-### Frontend
-- Next.js
-- React
-- TypeScript
-- Material UI
-- Redux Toolkit
-- dnd-kit
+La interfaz parte de la plantilla Vuexy.
 
-### Backend
-- NestJS
-- PostgreSQL
-- TypeORM
-- JWT
-- RBAC
+## Ponerlo en marcha
 
-### IA
-- Groq API
+Necesitas Node.js 20 (con las versiones más nuevas no arranca) y la [API](https://github.com/maurolores92/smart-crm-platform-back) funcionando en el puerto 5002.
 
----
+```bash
+git clone https://github.com/maurolores92/smart-crm-platform-front.git
+cd smart-crm-platform-front
+npm ci
+npm run dev
+```
 
-## 🚀 Estado del Proyecto
+El panel queda en `http://localhost:3000`. La dirección de la API se cambia en [`src/configs/constants.tsx`](src/configs/constants.tsx).
 
-Actualmente en desarrollo.
+## Dónde está cada cosa
 
-Este repositorio funciona como base para una plataforma CRM moderna con funcionalidades de automatización e integración con IA.
+```text
+src/
+├── pages/            Rutas
+├── views/
+│   ├── pipeline/     Tablero y tarjetas
+│   ├── leads/        Listado, ficha y actividad
+│   ├── tasks/        Tareas
+│   ├── settings/     Usuarios y roles
+│   └── dashboards/   Resumen
+├── services/         Llamadas a la API
+└── @core/            Componentes de la plantilla
+```
 
----
+## Autor
 
-## 📌 Funcionalidades Planeadas
-
-- Gestión de clientes
-- Kanban de ventas
-- IA para seguimientos automáticos
-- Gestión de tareas
-- Dashboard analítico
-- WebSockets en tiempo real
-- Multi-tenant architecture
-- Activity logs
-
----
-
-## 👨‍💻 Autor
-
-Desarrollado por Mauricio Lores
-
----
-
-## 📄 Licencia
-
-MIT License
+Mauricio Lores · [codewithmauricio.tech](https://codewithmauricio.tech) · [LinkedIn](https://www.linkedin.com/in/mauriciolores/)
