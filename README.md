@@ -26,7 +26,7 @@ En desarrollo. El dashboard todavía muestra datos de ejemplo; el pipeline, los 
 
 Next.js 13 · React 18 · TypeScript · Material UI · dnd-kit · ApexCharts
 
-La interfaz parte de la plantilla Vuexy.
+La interfaz parte de la plantilla comercial [Vuexy](https://themeforest.net/item/vuexy-vuejs-html-laravel-admin-dashboard-template/23328599). La uso con una licencia comprada; la plantilla no es de mi autoría y conserva su propia licencia.
 
 ## Ponerlo en marcha
 
