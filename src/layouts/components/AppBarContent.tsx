@@ -1,9 +1,11 @@
 import Box from '@mui/material/Box'
+import Chip from '@mui/material/Chip'
 import IconButton from '@mui/material/IconButton'
 import Icon from 'src/@core/components/icon'
 import type { Settings } from 'src/@core/context/settingsContext'
 import ModeToggler from 'src/@core/layouts/components/shared-components/ModeToggler'
 import UserDropdown from 'src/@core/layouts/components/shared-components/UserDropdown'
+import { isDemoSession } from 'src/lib/session'
 
 type Props = {
   hidden: boolean
@@ -20,6 +22,7 @@ const AppBarContent = ({ hidden, settings, saveSettings, toggleNavVisibility }: 
       </IconButton>
     )}
     <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center' }}>
+      {isDemoSession() && <Chip size='small' color='warning' variant='outlined' label='Modo demo' sx={{ mr: 2 }} />}
       <ModeToggler settings={settings} saveSettings={saveSettings} />
       <UserDropdown />
     </Box>

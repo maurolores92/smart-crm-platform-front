@@ -2,6 +2,8 @@
 
 Panel de un CRM para seguir oportunidades de venta, desde el primer contacto hasta el cierre.
 
+**[Ver la demo](https://smart-crm-platform-front.vercel.app)**: el botón **Probar la demo** abre el panel completo en el navegador, sin backend ni registro, con datos inventados.
+
 La API está en [smart-crm-platform-back](https://github.com/maurolores92/smart-crm-platform-back) (NestJS y PostgreSQL).
 
 ![Pipeline con las oportunidades agrupadas por etapa](docs/pipeline.png)
@@ -42,7 +44,7 @@ npm ci
 npm run dev
 ```
 
-El panel queda en `http://localhost:3000`. Si la API está en otra dirección, copia `.env.example` como `.env.local` y cambia `NEXT_PUBLIC_API_URL`. Next.js incluye ese valor al compilar, así que en producción hay que definirlo antes de `npm run build`.
+El panel queda en `http://localhost:3000`. Si la API está en otra dirección, copia `.env.example` como `.env.local` y cambia `NEXT_PUBLIC_API_URL`. Next.js incluye ese valor al compilar, así que en producción hay que definirlo antes de `npm run build`. Si queda vacío, la aplicación compilada ofrece solo la demo.
 
 También se puede usar Docker:
 
@@ -67,6 +69,7 @@ src/
 ├── pages/         Rutas
 ├── views/         Contenido de cada página: panel, leads, pipeline, tareas, usuarios y roles
 ├── components/    Piezas compartidas, como tablas, formularios y ventanas
+├── demo/          API simulada en el navegador
 ├── services/      Llamadas a la API
 ├── queries/       Consultas que comparten varias vistas
 ├── lib/           Fechas, etiquetas, cálculos y validaciones

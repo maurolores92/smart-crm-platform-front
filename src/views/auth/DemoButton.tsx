@@ -1,0 +1,30 @@
+import Button from '@mui/material/Button'
+import Typography from '@mui/material/Typography'
+import Icon from 'src/@core/components/icon'
+import { useAuth } from 'src/context/AuthContext'
+import { useToastMutation } from 'src/hooks/useToastMutation'
+
+const DemoButton = () => {
+  const { enterDemo } = useAuth()
+  const { mutate, isPending } = useToastMutation({ mutationFn: enterDemo, errorMessage: 'No se pudo abrir la demo' })
+
+  return (
+    <>
+      <Button
+        fullWidth
+        size='large'
+        variant='contained'
+        loading={isPending}
+        startIcon={<Icon icon='tabler:player-play' />}
+        onClick={() => mutate()}
+      >
+        Probar la demo
+      </Button>
+      <Typography variant='body2' sx={{ mt: 2, textAlign: 'center', color: 'text.secondary' }}>
+        Sin registro. Los datos son inventados y tus cambios quedan solo en tu navegador.
+      </Typography>
+    </>
+  )
+}
+
+export default DemoButton

@@ -1,15 +1,21 @@
 import axios from 'axios'
 import { API_URL } from 'src/configs/env'
-import { clearSession, getAccessToken, SESSION_EXPIRED_EVENT } from 'src/lib/session'
+import { clearSession, getAccessToken, isDemoSession, SESSION_EXPIRED_EVENT } from 'src/lib/session'
 
 /** Acá un 401 es la respuesta esperada, no una sesión vencida. */
 const SESSION_PATHS = ['/auth/login', '/auth/register']
 
 export const client = axios.create({ baseURL: API_URL, timeout: 30_000 })
 
-client.interceptors.request.use(config => {
+client.interceptors.request.use(async config => {
   const token = getAccessToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
+
+  if (isDemoSession()) {
+    // Se descarga solo si alguien entra a la demo.
+    const { demoAdapter } = await import('src/demo/adapter')
+    config.adapter = demoAdapter
+  }
 
   return config
 })
