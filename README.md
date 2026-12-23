@@ -2,7 +2,7 @@
 
 Panel de un CRM para seguir oportunidades de venta, desde el primer contacto hasta el cierre.
 
-El botón **Probar la demo** abre el panel completo en el navegador, sin backend ni registro, con datos inventados.
+**[Ver la demo](https://smart-crm-platform-front.vercel.app)**: el botón **Probar la demo** abre el panel completo en el navegador, sin backend ni registro, con datos inventados.
 
 La API está en [smart-crm-platform-back](https://github.com/maurolores92/smart-crm-platform-back) (NestJS y PostgreSQL).
 
