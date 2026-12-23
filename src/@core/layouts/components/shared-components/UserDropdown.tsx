@@ -5,16 +5,26 @@ import ListItemIcon from '@mui/material/ListItemIcon'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Typography from '@mui/material/Typography'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import Icon from 'src/@core/components/icon'
 import UserAvatar from 'src/components/UserAvatar'
 import { useAuth } from 'src/context/AuthContext'
 import { getFullName } from 'src/lib/people'
+import { isDemoSession } from 'src/lib/session'
 
 const UserDropdown = () => {
   const { logout, user } = useAuth()
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
+  const queryClient = useQueryClient()
   if (!user) return null
+
+  const restartDemo = async () => {
+    setAnchorEl(null)
+    const { resetDatabase } = await import('src/demo/database')
+    resetDatabase()
+    await queryClient.resetQueries()
+  }
 
   return (
     <>
@@ -42,6 +52,14 @@ const UserDropdown = () => {
           </Typography>
         </Box>
         <Divider component='li' sx={{ my: 2 }} />
+        {isDemoSession() && (
+          <MenuItem onClick={restartDemo}>
+            <ListItemIcon>
+              <Icon icon='tabler:refresh' />
+            </ListItemIcon>
+            Reiniciar la demo
+          </MenuItem>
+        )}
         <MenuItem
           onClick={() => {
             setAnchorEl(null)

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import toast from 'react-hot-toast'
-import { clearSession, getAccessToken, SESSION_EXPIRED_EVENT, setAccessToken } from 'src/lib/session'
+import { clearSession, getAccessToken, SESSION_EXPIRED_EVENT, setAccessToken, startDemoSession } from 'src/lib/session'
 import { authApi, type Credentials, type RegisterInput } from 'src/services/api'
 import { isUnauthorized } from 'src/services/http'
 import type { AuthUser } from 'src/types'
@@ -11,6 +11,7 @@ type AuthContextValue = {
   loading: boolean
   login: (credentials: Credentials, remember: boolean) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
+  enterDemo: () => Promise<void>
   logout: () => void
 }
 
@@ -59,6 +60,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const session = await authApi.register(input)
         setAccessToken(session.accessToken, false)
         setUser(session.user)
+      },
+      enterDemo: async () => {
+        startDemoSession()
+        setUser(await authApi.me())
       },
       logout
     }),
